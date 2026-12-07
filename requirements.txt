@@ -1,0 +1,3 @@
+flask>=3.0
+# compilador C via pip; só é necessário se não houver gcc/clang na máquina
+ziglang>=0.13
