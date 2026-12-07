@@ -75,6 +75,13 @@ Quadro-kanban/
 Não é preciso instalar compilador C: se a máquina não tiver `gcc` ou `clang`, o `build.py`
 usa o pacote `ziglang`, que o `pip` instala junto com o Flask.
 
+No **Ubuntu/Debian**, instale também o módulo de ambientes virtuais (sem ele o
+`python3 -m venv` falha com *ensurepip is not available*):
+
+```bash
+sudo apt install python3-venv
+```
+
 Confira no terminal:
 
 ```bash
@@ -84,7 +91,6 @@ git --version
 ```
 
 ### 2. Baixar, instalar e rodar
-
 
 **Windows (PowerShell)**
 
@@ -122,26 +128,38 @@ estiver aberto; para parar, pressione **Ctrl+C**.
 | `web/app.py` | Liga o servidor web |
 
 A pasta `build/` não vai para o GitHub: a biblioteca é compilada em cada máquina, para o
-sistema dela. Para forçar um compilador: `CC=clang python build.py`.
+sistema dela. Para forçar um compilador no Linux/macOS: `CC=clang .venv/bin/python build.py`.
 
 ### 4. Para rodar de novo depois
 
-Basta entrar na pasta e ligar o servidor (o `build.py` só precisa rodar de novo se o código C mudar):
+Basta entrar na pasta e ligar o servidor (o `build.py` só precisa rodar de novo se o código C mudar).
+
+**Windows (PowerShell)**
 
 ```powershell
 cd Quadro-kanban
 .venv\Scripts\python.exe web\app.py
 ```
 
-No Linux/macOS: `.venv/bin/python web/app.py`.
+**Linux / macOS (Terminal)**
+
+```bash
+cd Quadro-kanban
+.venv/bin/python web/app.py
+```
 
 ### 5. Problemas comuns
 
 | Sintoma | Solução |
 |---|---|
 | `python não é reconhecido` | Reinstale o Python marcando "Add Python to PATH", ou use `py` no lugar de `python` |
+| `python: command not found` (Linux) | No Linux o comando é `python3`; depois de criar o `.venv`, use sempre `.venv/bin/python` |
+| `ensurepip is not available` ao criar o `.venv` | Ubuntu/Debian: `sudo apt install python3-venv`, apague a pasta `.venv` e crie de novo |
+| `ModuleNotFoundError: No module named 'flask'` | O comando foi rodado com o Python do sistema; use `.venv/bin/python` (Linux/macOS) ou `.venv\Scripts\python.exe` (Windows) |
+| `Repository not found` no `git clone` | Confira o endereço: o repositório é `Quadro-kanban`, com hífen |
 | `Biblioteca não encontrada em build/...` | Rode `build.py` e leia o erro que ele mostrar |
 | `Nenhum compilador C encontrado` | Rode de novo `pip install -r requirements.txt` (instala o `ziglang`) |
+| `TemplateNotFound: index.html` / erro 500 ao abrir a página | O arquivo da interface precisa se chamar exatamente `web/templates/index.html` (com `.html`). Ao subir pelo site do GitHub, confira a extensão |
 | A página não abre | O terminal com `app.py` precisa continuar aberto; use `http://127.0.0.1:5000` |
 | `Address already in use` / porta 5000 ocupada | Feche o outro servidor (Ctrl+C) ou outro programa que use a porta 5000 |
 | No macOS, a porta 5000 já está em uso | Desligue *Receptor AirPlay* em Ajustes do Sistema → Geral → AirDrop e Handoff |
@@ -151,9 +169,20 @@ seu próprio quadro, que começa vazio e é apagado quando o servidor é desliga
 
 ### Testes
 
+Rode com o Python do `.venv` (é ele que tem o Flask instalado):
+
+**Windows (PowerShell)**
+
+```powershell
+.venv\Scripts\python.exe build.py          # autoteste em C (src/main.c) -> imprime o quadro e "OK"
+.venv\Scripts\python.exe web\test_app.py   # integração Flask -> ctypes -> C -> "OK"
+```
+
+**Linux / macOS (Terminal)**
+
 ```bash
-python build.py          # autoteste em C (src/main.c) -> imprime o quadro e "OK"
-python web/test_app.py   # integração Flask -> ctypes -> C -> "OK"
+.venv/bin/python build.py          # autoteste em C (src/main.c) -> imprime o quadro e "OK"
+.venv/bin/python web/test_app.py   # integração Flask -> ctypes -> C -> "OK"
 ```
 
 ## Como usar
