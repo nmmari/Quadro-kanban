@@ -29,7 +29,7 @@ O botão *Histórico* revela a pilha ao vivo na lateral (o topo é a próxima a�
 ## Estrutura
 
 ```
-Quadro_kanban/
+Quadro-kanban/
 ├── include/
 │   ├── stack.h        # pilha encadeada: Action, StackNode, push/pop/top
 │   └── kanban.h       # API pública exportada pela biblioteca (kb_*)
@@ -89,8 +89,8 @@ git --version
 **Windows (PowerShell)**
 
 ```powershell
-git clone https://github.com/nmmari/Quadro_kanban.git
-cd Quadro_kanban
+git clone https://github.com/nmmari/Quadro-kanban.git
+cd Quadro-kanban
 python -m venv .venv
 .venv\Scripts\python.exe -m pip install -r requirements.txt
 .venv\Scripts\python.exe build.py
@@ -100,8 +100,8 @@ python -m venv .venv
 **Linux / macOS (Terminal)**
 
 ```bash
-git clone https://github.com/nmmari/Quadro_kanban.git
-cd Quadro_kanban
+git clone https://github.com/nmmari/Quadro-kanban.git
+cd Quadro-kanban
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
 .venv/bin/python build.py
@@ -129,7 +129,7 @@ sistema dela. Para forçar um compilador: `CC=clang python build.py`.
 Basta entrar na pasta e ligar o servidor (o `build.py` só precisa rodar de novo se o código C mudar):
 
 ```powershell
-cd Quadro_kanban
+cd Quadro-kanban
 .venv\Scripts\python.exe web\app.py
 ```
 
