@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quadro Kanban</title>
+<style>
+  :root {
+    --bg: #fbfaf8;
+    --panel: #ebe8e1;
+    --surface: #fffefb;
+    --ink: #1d1b18;
+    --muted: #5f5a51;
+    --line: #d9d4c8;
+    --focus: #1d1b18;
+    --radius: 10px;
+    --shadow-sm: 0 1px 2px rgb(29 27 24 / .06), 0 2px 6px rgb(29 27 24 / .05);
+    --shadow-md: 0 2px 4px rgb(29 27 24 / .08), 0 8px 20px rgb(29 27 24 / .09);
+    --ease: cubic-bezier(.16, 1, .3, 1);
+  }
+  /* uma cor por coluna: tom forte (texto/ícones) e fundo claro */
+  .col-0 { --hue: #4f5b6a; --tint: #e8eaed; }   /* Backlog: ardósia */
+  .col-1 { --hue: #b0241b; --tint: #f8e2df; }   /* A fazer: vermelho */
+  .col-2 { --hue: #994a00; --tint: #fae6d0; }   /* Em progresso: laranja */
+  .col-3 { --hue: #1c5b9e; --tint: #e0eaf5; }   /* Em revisão: azul */
+  .col-4 { --hue: #276f2c; --tint: #dfeedf; }   /* Feito: verde */
+
+  * { box-sizing: border-box; }
+  html { color-scheme: light; }
+  body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); caret-color: var(--ink); }
+  ::selection { background: #1d1b18; color: #fffefb; }
+  svg { flex: none; }
+  button, input, textarea { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+  /* ---------- barra superior ---------- */
+  header { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: .75rem; padding: .85rem 1.5rem; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 1.05rem; font-weight: 650; margin: 0; letter-spacing: -.01em; }
+  header .summary { color: var(--muted); font-variant-numeric: tabular-nums; }
+  header .spacer { flex: 1; }
+  .btn { display: inline-flex; align-items: center; gap: .45rem; height: 34px; padding: 0 .8rem; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); cursor: pointer; transition: background .15s, border-color .15s, box-shadow .15s; white-space: nowrap; }
+  .btn:hover:not(:disabled) { border-color: #b9b2a3; box-shadow: var(--shadow-sm); }
+  .btn:active:not(:disabled) { transform: translateY(1px); }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+  .btn.primary { background: var(--ink); border-color: var(--ink); color: #fffefb; }
+  .btn.primary:hover:not(:disabled) { background: #36322c; }
+  .btn[aria-expanded="true"] { background: var(--panel); border-color: #b9b2a3; }
+  .btn .badge { min-width: 1.4rem; padding: 0 .35rem; border-radius: 99px; background: var(--panel); font-size: .78rem; font-variant-numeric: tabular-nums; text-align: center; }
+  kbd { font: 500 .72rem/1 system-ui, sans-serif; padding: .2rem .35rem; border-radius: 4px; background: rgb(255 255 255 / .16); }
+
+  /* ---------- quadro ---------- */
+  .board { display: flex; gap: 1.1rem; padding: 1.5rem 1.5rem 2rem; overflow-x: auto; align-items: flex-start; min-height: calc(100vh - 62px); scrollbar-color: #c9c5bc transparent; }
+  .col { flex: 1 0 264px; max-width: 360px; display: flex; flex-direction: column; gap: .7rem; }
+  .col-head { display: flex; align-items: center; gap: .6rem; padding: 0 .35rem; }
+  .col-head .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--hue); }
+  .col-head h2 { font-size: .8rem; font-weight: 650; margin: 0; color: var(--hue); text-transform: uppercase; letter-spacing: .09em; }
+  .col-head .sub { color: var(--muted); font-size: .78rem; text-transform: lowercase; }
+  .col-head .count { margin-left: auto; min-width: 1.6rem; text-align: center; font-size: .74rem; font-weight: 600; color: var(--muted); border: 1px solid var(--line); background: var(--surface); border-radius: 99px; padding: .05rem .45rem; font-variant-numeric: tabular-nums; }
+  .col-body { background: var(--tint); border-radius: 12px; padding: .6rem; display: flex; flex-direction: column; gap: .6rem; }
+
+  ol.cards { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .6rem; min-height: 2.5rem; border-radius: 8px; transition: background .15s; }
+  ol.cards.over { background: color-mix(in srgb, var(--hue) 10%, transparent); }
+  .empty { border: 1.5px dashed color-mix(in srgb, var(--hue) 35%, transparent); border-radius: 8px; padding: .9rem .75rem; text-align: center; color: color-mix(in srgb, var(--hue) 75%, var(--ink)); font-size: .82rem; }
+
+  /* ---------- cartão (faixa à esquerda na cor da prioridade) ---------- */
+  .card { --prio: #b9b4aa; position: relative; background: #fff; border: 1px solid #e6e3dc; border-left: 3px solid var(--prio); border-radius: 8px; padding: .7rem .85rem .75rem; box-shadow: 0 1px 2px rgb(29 27 24 / .05); cursor: grab; transition: box-shadow .2s var(--ease), opacity .15s; }
+  .card.p-1 { --prio: #e0952f; }
+  .card.p-2 { --prio: #d64541; }
+  .card:hover { box-shadow: var(--shadow-md); }
+  .card.dragging { opacity: .4; }
+  .card.drop-before::before { content: ""; position: absolute; left: 4px; right: 4px; top: -6px; height: 2px; border-radius: 2px; background: var(--hue); }
+  .card-top { display: flex; align-items: center; gap: .4rem; min-height: 22px; }
+  .card-id { margin-left: auto; font: 500 .78rem/1 ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace; color: #8a857c; letter-spacing: .02em; }
+  .card-title { margin: .45rem 0 0; font-size: 1.02rem; font-weight: 500; line-height: 1.4; letter-spacing: -.005em; overflow-wrap: anywhere; }
+  .actions { position: absolute; top: .45rem; right: .5rem; display: flex; gap: 1px; padding-left: .3rem; background: #fff; opacity: 0; transition: opacity .15s; }
+  .card:hover .actions, .card:focus-within .actions { opacity: 1; }
+  @media (hover: none) { .actions { position: static; opacity: 1; margin: -.3rem -.45rem -.3rem 0; } .card-id { margin-left: auto; } }
+  .icon-btn { display: grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: 6px; background: transparent; color: var(--muted); cursor: pointer; }
+  .icon-btn:hover:not(:disabled) { background: var(--panel); color: var(--ink); }
+  .icon-btn.danger:hover:not(:disabled) { background: #f6dcd8; color: #9b1c13; }
+  .icon-btn:disabled { opacity: .3; cursor: not-allowed; }
+
+  .card-foot { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .6rem; }
+  .chip { display: inline-flex; align-items: center; gap: .3rem; height: 22px; padding: 0 .5rem; border: 1px solid #e2dfd8; border-radius: 6px; background: #fff; font-size: .75rem; color: #57534b; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .chip svg { color: #8a857c; }
+  .chip.overdue { border-color: #f0c4bf; background: #fdf0ee; color: #a3231a; font-weight: 600; }
+  .chip.overdue svg, .chip.soon svg { color: currentColor; }
+  .chip.soon { border-color: #f1d6b0; background: #fdf5e9; color: #8a4600; font-weight: 600; }
+
+  .prio { display: inline-flex; align-items: center; height: 22px; padding: 0 .5rem; border-radius: 6px; font-size: .76rem; font-weight: 600; }
+  .prio-0 { background: #efeeeb; color: #55514a; }
+  .prio-1 { background: #fdf1d3; color: #8a5300; }
+  .prio-2 { background: #fde3e0; color: #b3261e; }
+
+  /* ---------- nova tarefa ---------- */
+  .add-btn { display: flex; align-items: center; gap: .4rem; width: 100%; padding: .5rem .55rem; border: 0; border-radius: 8px; background: transparent; color: color-mix(in srgb, var(--hue) 80%, var(--ink)); font-weight: 550; cursor: pointer; text-align: left; }
+  .add-btn:hover { background: rgb(255 255 255 / .6); }
+  .composer { background: var(--surface); border: 1px solid color-mix(in srgb, var(--hue) 30%, var(--line)); border-radius: var(--radius); padding: .6rem; display: grid; gap: .55rem; box-shadow: var(--shadow-md); }
+  .composer textarea { width: 100%; resize: vertical; min-height: 3.2rem; padding: .45rem .55rem; border: 1px solid var(--line); border-radius: 7px; background: #fff; }
+  .composer textarea::placeholder { color: #77716a; }
+  .composer .label { font-size: .75rem; font-weight: 600; color: var(--muted); margin-bottom: .25rem; }
+  .segmented { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
+  .segmented label { position: relative; display: flex; justify-content: center; align-items: center; gap: .25rem; padding: .3rem 0; font-size: .8rem; cursor: pointer; border-left: 1px solid var(--line); }
+  .segmented label:first-child { border-left: 0; }
+  .segmented input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+  .segmented label:has(input:checked) { background: var(--ink); color: #fffefb; font-weight: 600; }
+  .segmented label:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: -2px; }
+  .composer input[type="datetime-local"] { width: 100%; height: 32px; padding: 0 .45rem; border: 1px solid var(--line); border-radius: 7px; background: #fff; font-variant-numeric: tabular-nums; }
+  .composer .row { display: flex; gap: .4rem; }
+  .composer .row .btn { height: 32px; }
+
+  /* ---------- histórico ---------- */
+  .drawer { position: fixed; top: 62px; right: 0; bottom: 0; width: min(340px, 92vw); z-index: 2; background: var(--panel); border-left: 1px solid var(--line); box-shadow: -8px 0 24px rgb(29 27 24 / .08); padding: 1rem 1.1rem; overflow-y: auto; transform: translateX(100%); visibility: hidden; transition: transform .22s var(--ease), visibility 0s .22s; }
+  .drawer.open { transform: none; visibility: visible; transition: transform .22s var(--ease); }
+  .drawer-head { display: flex; align-items: center; gap: .5rem; }
+  .drawer h2 { font-size: .95rem; margin: 0; flex: 1; }
+  .drawer p { margin: .35rem 0 1rem; color: var(--muted); font-size: .82rem; max-width: 40ch; }
+  .stack { list-style: none; margin: 0; padding: 0; display: grid; gap: .4rem; }
+  .stack li { display: flex; gap: .55rem; align-items: flex-start; padding: .55rem .6rem; border-radius: 8px; background: var(--surface); border: 1px solid var(--line); font-size: .84rem; }
+  .stack li:first-child { border-color: var(--ink); box-shadow: var(--shadow-sm); }
+  .stack li .tag { margin-left: auto; font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+  .stack .empty-stack { color: var(--muted); background: transparent; border-style: dashed; }
+
+  /* ---------- aviso ---------- */
+  .toast { position: fixed; left: 50%; bottom: 1.25rem; z-index: 4; display: flex; align-items: center; gap: .75rem; padding: .55rem .6rem .55rem 1rem; border-radius: 10px; background: var(--ink); color: #fffefb; box-shadow: var(--shadow-md); transform: translate(-50%, 1rem); opacity: 0; pointer-events: none; transition: opacity .2s var(--ease), transform .2s var(--ease); }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+  .toast button { height: 28px; padding: 0 .6rem; border: 0; border-radius: 6px; background: rgb(255 255 255 / .14); color: #fffefb; font-weight: 600; cursor: pointer; }
+  .toast button:hover { background: rgb(255 255 255 / .24); }
+  .toast button[hidden] { display: none; }
+
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  @media (max-width: 720px) {
+    header { padding: .7rem 1rem; }
+    header .summary, .btn .label { display: none; }
+    .board { padding: 1rem; scroll-snap-type: x mandatory; }
+    .col { flex-basis: 84vw; scroll-snap-align: center; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Quadro Kanban</h1>
+  <span class="summary" id="summary"></span>
+  <span class="spacer"></span>
+  <button class="btn" id="toggle-history" aria-expanded="false" aria-controls="history" aria-label="Histórico">
+    <span data-icon="history"></span><span class="label">Histórico</span><span class="badge" id="hist-badge">0</span>
+  </button>
+  <button class="btn primary" id="undo" disabled aria-label="Desfazer (Ctrl+Z)" title="Desfazer a última ação">
+    <span data-icon="undo"></span><span class="label">Desfazer</span><kbd>Ctrl Z</kbd>
+  </button>
+</header>
+
+<main class="board" id="board" aria-label="Colunas do quadro"></main>
+
+<aside class="drawer" id="history" aria-labelledby="hist-title">
+  <div class="drawer-head">
+    <h2 id="hist-title">Pilha de histórico</h2>
+    <button class="icon-btn" id="close-history" aria-label="Fechar histórico" title="Fechar"><span data-icon="close"></span></button>
+  </div>
+  <p>A ação no topo é a próxima a ser desfeita. Cada Desfazer remove a do topo.</p>
+  <ol class="stack" id="stack"></ol>
+</aside>
+
+<div class="toast" id="toast" role="status" aria-live="polite">
+  <span id="toast-msg"></span>
+  <button type="button" id="toast-undo" hidden>Desfazer</button>
+</div>
+
+<script>
+/* ---------- ícones (SVG próprios, traço 1.75) ---------- */
+const PATHS = {
+  left: '<path d="M10 4 6 8l4 4"/>',
+  right: '<path d="m6 4 4 4-4 4"/>',
+  trash: '<path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5"/>',
+  plus: '<path d="M8 3.5v9M3.5 8h9"/>',
+  undo: '<path d="M5.5 3.5 2.5 6.5l3 3"/><path d="M2.5 6.5h7a3.5 3.5 0 0 1 0 7H7"/>',
+  history: '<path d="M2.5 8a5.5 5.5 0 1 0 1.6-3.9"/><path d="M2.5 2.5v2.5H5"/><path d="M8 5.5V8l1.8 1.2"/>',
+  close: '<path d="m4 4 8 8M12 4l-8 8"/>',
+  clock: '<circle cx="8" cy="8" r="5.5"/><path d="M8 5v3l2 1.2"/>',
+  flag: '<path d="M4 13.5V3"/><path d="M4 3.5h7l-1.5 2.5L11 8.5H4"/>',
+  add: '<path d="M8 3.5v9M3.5 8h9"/>', del: '<path d="M3 4.5h10M4.5 4.5l.6 8.5h5.8l.6-8.5"/>', move: '<path d="M3 8h10M10 5l3 3-3 3"/>',
+};
+const icon = (name, size = 16) =>
+  `<svg width="${size}" height="${size}" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PATHS[name]}</svg>`;
+document.querySelectorAll("[data-icon]").forEach((e) => { e.outerHTML = icon(e.dataset.icon); });
+
+const PRIORITIES = ["Baixa", "Média", "Alta"];
+const SUBTITLES = { 0: "ideias" };
+const EMPTY_TEXT = ["Guarde ideias aqui antes de priorizar.", "Nada a fazer por enquanto.", "Arraste para cá o que começou.", "Arraste para cá o que espera revisão.", "Arraste para cá o que terminou."];
+const ACTION_ICON = { Inseriu: "add", Deletou: "del", Moveu: "move" };
+
+let state = null;
+let dragged = null;                 // {col, pos} do cartão sendo arrastado
+let composer = null;                // {col, title, priority, due} do formulário aberto
+
+/* ---------- API ---------- */
+async function api(method, url, body) {
+  const res = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+  state = await res.json();
+  render();
+  return res.ok;
+}
+const move = (fc, fp, tc, tp) => api("POST", "/api/move", { from_col: fc, from_pos: fp, to_col: tc, to_pos: tp });
+async function undo() {
+  if (!state?.history.length) return;
+  const last = state.history[0];
+  if (await api("POST", "/api/undo")) toast(`Desfeito: ${last.action.toLowerCase()} “${last.title}”`);
+}
+
+/* ---------- aviso ---------- */
+let toastTimer;
+function toast(msg, withUndo = false) {
+  const t = document.getElementById("toast");
+  document.getElementById("toast-msg").textContent = msg;
+  document.getElementById("toast-undo").hidden = !withUndo;
+  t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove("show"), withUndo ? 5000 : 2200);
+}
+document.getElementById("toast-undo").addEventListener("click", () => { document.getElementById("toast").classList.remove("show"); undo(); });
+
+/* ---------- datas ---------- */
+const pad = (n) => String(n).padStart(2, "0");
+function fmt(sec) {
+  const d = new Date(sec * 1000);
+  const year = d.getFullYear() !== new Date().getFullYear() ? `/${d.getFullYear()}` : "";
+  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}${year} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+const iso = (sec) => new Date(sec * 1000).toISOString();
+
+/* ---------- elementos ---------- */
+function el(tag, props = {}, ...children) {
+  const e = Object.assign(document.createElement(tag), props);
+  e.append(...children.filter((c) => c != null && c !== false));
+  return e;
+}
+const svg = (html) => { const t = document.createElement("template"); t.innerHTML = html; return t.content.firstChild; };
+
+function iconButton(name, label, onclick, { disabled = false, danger = false } = {}) {
+  const b = el("button", { type: "button", className: "icon-btn" + (danger ? " danger" : ""), title: label, onclick, disabled });
+  b.setAttribute("aria-label", label);
+  b.append(svg(icon(name)));
+  return b;
+}
+
+function prioChip(p) {
+  const chip = el("span", { className: `prio prio-${p}`, title: `Prioridade ${PRIORITIES[p].toLowerCase()}` }, PRIORITIES[p]);
+  return chip;
+}
+
+function whenTag(iconName, label, sec, cls = "") {
+  const span = el("span", { className: `chip ${cls}` });
+  span.append(svg(icon(iconName, 13)), `${label} `, el("time", { dateTime: iso(sec) }, fmt(sec)));
+  return span;
+}
+
+/** Índice de destino em kb_move: na mesma coluna, conta como se o cartão já tivesse saído. */
+const dropIndex = (toCol, toPos) => (dragged.col === toCol && dragged.pos < toPos ? toPos - 1 : toPos);
+
+function renderCard(c, i, card) {
+  const now = Date.now() / 1000;
+  const done = c === state.columns.length - 1;
+  let dueCls = "", dueLabel = "Prazo";
+  if (card.due && !done && card.due < now) { dueCls = "overdue"; dueLabel = "Atrasada ·"; }
+  else if (card.due && !done && card.due - now < 86400) { dueCls = "soon"; dueLabel = "Vence"; }
+
+  const li = el("li", { className: `card p-${card.priority}`, draggable: true },
+    el("div", { className: "card-top" },
+      prioChip(card.priority),
+      el("span", { className: "card-id", title: "Id do cartão" }, `#${card.id}`),
+      el("div", { className: "actions" },
+        iconButton("left", `Mover “${card.title}” para ${state.columns[c - 1]?.name ?? "a coluna anterior"}`, () => move(c, i, c - 1, -1), { disabled: c === 0 }),
+        iconButton("right", `Mover “${card.title}” para ${state.columns[c + 1]?.name ?? "a próxima coluna"}`, () => move(c, i, c + 1, -1), { disabled: done }),
+        iconButton("trash", `Deletar “${card.title}”`, async () => {
+          if (await api("DELETE", `/api/cards/${c}/${i}`)) toast(`“${card.title}” deletado`, true);
+        }, { danger: true }))),
+    el("p", { className: "card-title" }, card.title),
+    el("div", { className: "card-foot" },
+      whenTag("clock", "Criada", card.created),
+      card.due ? whenTag("flag", dueLabel, card.due, dueCls) : el("span", { className: "chip" }, "Sem prazo")));
+
+  li.addEventListener("dragstart", (e) => { dragged = { col: c, pos: i }; e.dataTransfer.effectAllowed = "move"; li.classList.add("dragging"); });
+  li.addEventListener("dragend", () => { li.classList.remove("dragging"); dragged = null; });
+  li.addEventListener("dragover", (e) => { e.preventDefault(); li.classList.add("drop-before"); });
+  li.addEventListener("dragleave", () => li.classList.remove("drop-before"));
+  li.addEventListener("drop", (e) => {
+    e.preventDefault(); e.stopPropagation();
+    li.classList.remove("drop-before");
+    if (dragged) move(dragged.col, dragged.pos, c, dropIndex(c, i));
+    dragged = null;
+  });
+  return li;
+}
+
+function renderComposer(c) {
+  const title = el("textarea", { placeholder: "Descreva a tarefa (Enter salva)", maxLength: 200, rows: 2, value: composer.title });
+  title.setAttribute("aria-label", `Nova tarefa em ${state.columns[c].name}`);
+  title.addEventListener("input", () => { composer.title = title.value; });
+
+  const seg = el("div", { className: "segmented", role: "radiogroup" });
+  seg.setAttribute("aria-label", "Prioridade");
+  PRIORITIES.forEach((name, p) => {
+    const input = el("input", { type: "radio", name: `prio-${c}`, value: p, checked: composer.priority === p });
+    input.addEventListener("change", () => { composer.priority = p; });
+    seg.append(el("label", {}, input, name));
+  });
+
+  const due = el("input", { type: "datetime-local", value: composer.due });
+  due.setAttribute("aria-label", "Prazo (opcional)");
+  due.addEventListener("input", () => { composer.due = due.value; });
+
+  const form = el("form", { className: "composer" },
+    title,
+    el("div", {}, el("div", { className: "label" }, "Prioridade"), seg),
+    el("div", {}, el("div", { className: "label" }, "Prazo (opcional)"), due),
+    el("div", { className: "row" },
+      el("button", { type: "submit", className: "btn primary" }, "Adicionar"),
+      el("button", { type: "button", className: "btn", onclick: () => { composer = null; render(); } }, "Cancelar")));
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!composer.title.trim()) { title.focus(); return toast("Escreva o título da tarefa"); }
+    const dueSec = composer.due ? Math.floor(new Date(composer.due).getTime() / 1000) : 0;
+    const body = { col: c, pos: -1, title: composer.title, priority: composer.priority, due: dueSec };
+    const keepCol = c;
+    composer = null;
+    if (!(await api("POST", "/api/cards", body))) toast(state.error);
+    else { composer = { col: keepCol, title: "", priority: 1, due: "" }; render(); focusComposer(); }
+  });
+  form.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") { composer = null; render(); document.querySelector(`.col-${c} .add-btn`)?.focus(); }
+    if (e.key === "Enter" && !e.shiftKey && e.target === title) { e.preventDefault(); form.requestSubmit(); }
+  });
+  return form;
+}
+const focusComposer = () => document.querySelector(".composer textarea")?.focus();
+
+function renderColumn(col, c) {
+  const list = el("ol", { className: "cards" }, ...col.cards.map((card, i) => renderCard(c, i, card)));
+  if (!col.cards.length) list.append(el("li", { className: "empty" }, EMPTY_TEXT[c]));
+  list.addEventListener("dragover", (e) => { e.preventDefault(); list.classList.add("over"); });
+  list.addEventListener("dragleave", (e) => { if (!list.contains(e.relatedTarget)) list.classList.remove("over"); });
+  list.addEventListener("drop", (e) => { // solto fora de um cartão: vai para o fim
+    e.preventDefault();
+    list.classList.remove("over");
+    if (dragged) move(dragged.col, dragged.pos, c, -1);
+    dragged = null;
+  });
+
+  const addBtn = el("button", { type: "button", className: "add-btn", onclick: () => {
+    composer = { col: c, title: "", priority: 1, due: "" }; render(); focusComposer();
+  } }, "Adicionar tarefa");
+  addBtn.prepend(svg(icon("plus")));
+
+  const section = el("section", { className: `col col-${c}` },
+    el("div", { className: "col-head" },
+      el("span", { className: "dot" }),
+      el("h2", {}, col.name),
+      SUBTITLES[c] && el("span", { className: "sub" }, SUBTITLES[c]),
+      el("span", { className: "count", title: `${col.cards.length} tarefa(s)` }, String(col.cards.length))),
+    el("div", { className: "col-body" },
+      list,
+      composer?.col === c ? renderComposer(c) : addBtn));
+  section.setAttribute("aria-label", col.name);
+  return section;
+}
+
+function renderHistory() {
+  const h = state.history;
+  document.getElementById("hist-badge").textContent = String(h.length);
+  toggleBtn.setAttribute("aria-label", `Histórico, ${h.length} ${h.length === 1 ? "ação" : "ações"}`);
+  document.getElementById("undo").disabled = h.length === 0;
+  document.getElementById("stack").replaceChildren(...(h.length
+    ? h.map((a, i) => {
+        const where = a.action === "Moveu" ? `${a.from} → ${a.to}` : (a.from ?? a.to);
+        const li = el("li", {}, el("span", {}, el("strong", {}, `${a.action} `), `“${a.title}”`, el("br"), el("small", {}, where)), i === 0 && el("span", { className: "tag" }, "topo"));
+        li.prepend(svg(icon(ACTION_ICON[a.action])));
+        return li;
+      })
+    : [el("li", { className: "empty-stack" }, "Vazia. Suas ações aparecem aqui.")]));
+}
+
+function render() {
+  const board = document.getElementById("board");
+  const scroll = board.scrollLeft;
+  board.replaceChildren(...state.columns.map(renderColumn));
+  board.scrollLeft = scroll;
+  const total = state.columns.reduce((n, c) => n + c.cards.length, 0);
+  document.getElementById("summary").textContent = `${total} ${total === 1 ? "tarefa" : "tarefas"}`;
+  renderHistory();
+}
+
+/* ---------- histórico e atalhos ---------- */
+const toggleBtn = document.getElementById("toggle-history");
+function setHistory(open) {
+  toggleBtn.setAttribute("aria-expanded", String(open));
+  document.getElementById("history").classList.toggle("open", open);
+}
+toggleBtn.addEventListener("click", () => setHistory(toggleBtn.getAttribute("aria-expanded") !== "true"));
+document.getElementById("close-history").addEventListener("click", () => { setHistory(false); toggleBtn.focus(); });
+document.getElementById("undo").addEventListener("click", undo);
+
+document.addEventListener("keydown", (e) => {
+  const typing = ["INPUT", "TEXTAREA"].includes(document.activeElement?.tagName);
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !e.shiftKey && !typing) {
+    e.preventDefault(); // dentro de um campo, o Ctrl+Z nativo do texto continua valendo
+    undo();
+  }
+  if (e.key === "Escape" && !typing && toggleBtn.getAttribute("aria-expanded") === "true") setHistory(false);
+});
+
+api("GET", "/api/board");
+</script>
+</body>
+</html>
