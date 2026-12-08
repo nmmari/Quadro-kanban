@@ -63,7 +63,7 @@ Quadro-kanban/
 - O Python só enxerga um ponteiro opaco (`Board *`). `kb_history_get` devolve dados por
   **ponteiros de saída** (`int *type`, `const char **title`, ...).
 
-## Instalação em outro computador
+## Instalação
 
 ### 1. Pré-requisitos
 
